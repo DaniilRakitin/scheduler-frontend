@@ -101,6 +101,42 @@ export async function POST(req: Request) {
           const retryText = await retryResponse.text();
           statusData = JSON.parse(retryText);
         }
+
+        if (statusData && statusData.shifts && statusData.employees) {
+          statusData.shifts = statusData.shifts.map((shift: any) => {
+            if (!shift.employee) return shift; 
+
+            const employeeId = typeof shift.employee === 'string' ? shift.employee : shift.employee.id;
+            
+            const emp = statusData.employees.find((e: any) => e.id === employeeId);
+
+            if (emp && emp.desiredIntervals && emp.desiredIntervals.length > 0) {
+              const shiftStart = new Date(shift.start);
+              const shiftEnd = new Date(shift.end);
+
+              const matchingInterval = emp.desiredIntervals.find((interval: any) => {
+                const intStart = new Date(interval.start);
+                const intEnd = new Date(interval.end);
+                return shiftStart < intEnd && shiftEnd > intStart;
+              });
+
+              if (matchingInterval) {
+                const intStart = new Date(matchingInterval.start);
+                const intEnd = new Date(matchingInterval.end);
+
+                if (intStart > shiftStart) {
+                  shift.start = matchingInterval.start;
+                }
+                
+                if (intEnd < shiftEnd) {
+                  shift.end = matchingInterval.end;
+                }
+              }
+            }
+            
+            return shift; 
+          });
+        }
         
         return { [role]: statusData };
       });
